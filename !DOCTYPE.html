@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>RO 精煉模擬器 Pro</title>
+    <style>
+        :root {
+            --bg-color: #0d0d0f; --card-bg: #16161e; --panel-bg: #1f1f27;
+            --gold: #ffce00; --success: #00ff88; --fail: #ff4757;
+            --blue: #00d2ff; --pink: #ff79c6; --crystal: #a29bfe; --border: #333344;
+        }
+        body { font-family: 'PingFang TC', sans-serif; background: var(--bg-color); color: #e0e0e0; margin: 0; padding: 10px; display: flex; flex-wrap: wrap; justify-content: center; gap: 15px; }
+        .side-panel { flex: 0 0 280px; background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 15px; height: fit-content; }
+        .side-panel h3 { font-size: 18px; color: var(--gold); text-align: center; margin-bottom: 15px; }
+        .prob-table { width: 100%; border-collapse: collapse; font-size: 15px; text-align: center; }
+        .prob-table th { border-bottom: 2px solid var(--border); padding: 8px; color: #888; font-size: 14px; }
+        .prob-table td { padding: 8px 4px; border-bottom: 1px solid #2a2a35; }
+        .row-active { background: rgba(255, 206, 0, 0.25) !important; color: var(--gold); font-weight: bold; border: 1px solid var(--gold); }
+        .main-panel { flex: 1 1 600px; max-width: 850px; background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 20px; box-shadow: 0 10px 40px rgba(0,0,0,0.6); }
+        .mode-selector { display: flex; gap: 10px; margin-bottom: 15px; }
+        .mode-btn { flex: 1; padding: 12px; border: 2px solid var(--border); border-radius: 8px; cursor: pointer; background: var(--panel-bg); color: #888; font-weight: bold; }
+        .mode-btn small { font-size: 13px; display: block; margin-top: 4px; }
+        .mode-btn.active-anti { border-color: var(--pink); color: var(--pink); background: rgba(255, 121, 198, 0.05); }
+        .mode-btn.active-normal { border-color: var(--blue); color: var(--blue); background: rgba(0, 210, 255, 0.05); }
+        .settings-container { background: var(--panel-bg); padding: 15px; border-radius: 10px; margin-bottom: 15px; display: flex; flex-direction: column; gap: 12px; }
+        .settings-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; align-items: end; }
+        .set-item { display: flex; flex-direction: column; align-items: center; font-size: 11px; color: #aaa; }
+        .set-item input { width: 90%; background: #000; border: 1px solid var(--border); color: #fff; border-radius: 4px; padding: 4px; text-align: center; margin-top: 4px; }
+        .row-label { grid-column: 1 / -1; font-size: 12px; color: var(--gold); text-align: left; border-left: 3px solid var(--gold); padding-left: 8px; margin-bottom: -5px; }
+        .lv-display { font-size: 80px; font-weight: 900; color: var(--gold); margin: 5px 0; text-align: center; text-shadow: 0 0 20px rgba(255,206,0,0.4); }
+        .pity-bar-bg { width: 80%; max-width: 350px; height: 10px; background: #000; border-radius: 5px; margin: 5px auto; border: 1px solid var(--border); overflow: hidden; }
+        #pityBarFill { width: 0%; height: 100%; background: linear-gradient(90deg, #ffce00, #ff79c6); transition: 0.3s; }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; background: rgba(0,0,0,0.4); border-radius: 10px; padding: 15px; margin-bottom: 15px; }
+        .stats-col h4 { margin: 0 0 8px 0; font-size: 12px; color: var(--gold); border-bottom: 1px solid var(--border); }
+        .stats-col p { margin: 5px 0; font-size: 11px; }
+        .crystal-val { font-size: 20px; font-weight: bold; color: var(--crystal); margin-top: 5px; display: block; }
+        .btn-group { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-bottom: 15px; align-items: center; }
+        .btn { padding: 12px 20px; border-radius: 6px; border: none; font-weight: bold; cursor: pointer; font-size: 14px; }
+        .btn-manual { background: #3d405b; color: #fff; }
+        .btn-auto { background: linear-gradient(135deg, #e67e22, #e74c3c); color: #fff; flex-grow: 1; font-size: 16px; }
+        .btn-reset { background: #2c3e50; color: #bdc3c7; }
+        .large-label { font-size: 16px; font-weight: bold; color: #fff; margin-bottom: 4px; }
+        .large-input { width: 65px; height: 45px; font-size: 24px !important; font-weight: bold !important; border: 2px solid var(--gold) !important; background: #000; color: #fff; border-radius: 8px; text-align: center; }
+        .log-box { height: 180px; overflow-y: auto; background: #050505; border-radius: 8px; padding: 10px; font-size: 12px; border-left: 4px solid var(--gold); }
+    </style>
+</head>
+<body>
+    <div class="side-panel">
+        <h3 id="tableTitle">防退模式機率表</h3>
+        <table class="prob-table">
+            <thead><tr><th>級</th><th>成%</th><th>維%</th><th>降%</th><th>損%</th></tr></thead>
+            <tbody id="probBody"></tbody>
+        </table>
+        <div id="tableNote" style="font-size: 11px; color: #888; margin-top: 15px; text-align: center; font-style: italic;"></div>
+    </div>
+
+    <div class="main-panel">
+        <div class="mode-selector">
+            <button id="btnNormal" class="mode-btn" onclick="setMode('normal')">一般模式<small>會降級</small></button>
+            <button id="btnAnti" class="mode-btn active-anti" onclick="setMode('anti')">防退模式<small>不降級</small></button>
+        </div>
+
+        <div class="settings-container">
+            <div class="settings-row"><div class="row-label">精煉材料系列</div>
+                <div class="set-item">神之金屬<input type="number" id="price_m0" value="1780"></div>
+                <div class="set-item">濃縮神金<input type="number" id="price_m1" value="6180"></div>
+                <div class="set-item">高濃縮神金<input type="number" id="price_m2" value="13400"></div>
+                <div class="set-item">高密度神金<input type="number" id="price_m3" value="53300"></div>
+            </div>
+            <div class="settings-row"><div class="row-label">武器祝福石系列</div>
+                <div class="set-item">祝福石 I<input type="number" id="price_b1" value="11600"></div>
+                <div class="set-item">祝福石 II<input type="number" id="price_b2" value="22400"></div>
+                <div class="set-item">祝福石 III<input type="number" id="price_b3" value="47000"></div>
+            </div>
+            <div class="settings-row"><div class="row-label">武器保護石系列</div>
+                <div class="set-item">保護石 I<input type="number" id="price_a1" value="10100"></div>
+                <div class="set-item">保護石 II<input type="number" id="price_a2" value="32100"></div>
+                <div class="set-item">保護石 III<input type="number" id="price_a3" value="132000"></div>
+            </div>
+        </div>
+
+        <div class="lv-display" id="curLv">+0</div>
+        <div class="pity-bar-bg"><div id="pityBarFill"></div></div>
+        <p style="text-align:center; font-size:14px; color:#888;">保底: <span id="pityText" style="color:var(--gold)">0/10</span></p>
+
+        <div class="stats-grid">
+            <div class="stats-col"><h4>💎 預算消耗</h4><span class="crystal-val" id="stat_crystal">0</span><p>總次數: <span id="stat_times">0</span></p></div>
+            <div class="stats-col"><h4>🛠️ 精煉材料</h4><p>神/濃: <span id="stat_m0">0</span>/<span id="stat_m1">0</span></p><p>高濃/密: <span id="stat_m2">0</span>/<span id="stat_m3">0</span></p></div>
+            <div class="stats-col"><h4>🛡️ 祝福石</h4><p>I: <span id="stat_b1">0</span> II: <span id="stat_b2">0</span></p><p>III: <span id="stat_b3">0</span></p></div>
+            <div class="stats-col"><h4>💖 保護石</h4><p>I: <span id="stat_a1">0</span> II: <span id="stat_a2">0</span></p><p>III: <span id="stat_a3">0</span></p></div>
+        </div>
+
+        <div class="btn-group">
+            <div style="text-align:center;"><span class="large-label">起點</span><br><input type="number" id="startLvInput" class="large-input" value="0"></div>
+            <button class="btn btn-manual" onclick="doManual(1)">🔨 單次</button>
+            <button class="btn btn-manual" onclick="doManual(10)">⚒️ 10次</button>
+            <button class="btn btn-reset" onclick="reset()">重置</button>
+        </div>
+        <div class="btn-group" style="background:rgba(255,206,0,0.05); padding:15px; border-radius:12px; border:1px dashed var(--gold);">
+            <div style="text-align:center;"><span class="large-label" style="color:var(--success)">目標</span><br><input type="number" id="targetLvInput" class="large-input" value="15"></div>
+            <button class="btn btn-auto" onclick="autoRun()">🚀 開始目標模擬</button>
+        </div>
+        <div class="log-box" id="log">網站已就緒。</div>
+    </div>
+
+    <script>
+        let cur = 0, times = 0, crystal = 0; let pity = new Array(16).fill(0);
+        let mats = [0,0,0,0], bls = [0,0,0], antis = [0,0,0]; let mode = 'anti';
+        const probSet = {
+            normal: { 0:[100,0,0,0], 1:[50,50,0,0], 2:[33,67,0,0], 3:[25,75,0,0], 4:[25,40,25,10], 5:[25,40,25,10], 6:[20,40,25,15], 7:[20,40,25,15], 8:[20,35,30,15], 9:[20,35,30,15], 10:[20,30,30,20], 11:[20,30,30,20], 12:[20,25,30,25], 13:[15,20,35,30], 14:[15,15,35,35] },
+            anti: { 0:[100,0,0,0], 1:[50,50,0,0], 2:[33,67,0,0], 3:[25,75,0,0], 4:[20,60,0,20], 5:[13.33,61.67,0,25], 6:[10,60,0,30], 7:[6.67,58.33,0,35], 8:[5,55,0,40], 9:[3.33,51.67,0,45], 10:[2.5,47.5,0,50], 11:[1.67,43.33,0,55], 12:[1.25,38.75,0,60], 13:[0.83,34.17,0,65], 14:[0.63,29.37,0,70] }
+        };
+        function setMode(m) { mode = m; document.getElementById('btnNormal').className = 'mode-btn' + (m==='normal'?' active-normal':''); document.getElementById('btnAnti').className = 'mode-btn' + (m==='anti'?' active-anti':''); renderTable(); update(); }
+        function renderTable() { const d = probSet[mode]; document.getElementById('tableTitle').innerText = mode==='anti'?"防退模式機率表":"一般模式機率表"; document.getElementById('tableNote').innerText = mode==='anti'?"*損壞消耗 48 祝石, 不降級":"*損壞消耗 24 祝石, 會降級"; let h = ''; for(let lv in d) h += `<tr id="tr-${lv}"><td>+${lv}</td><td>${d[lv][0]}%</td><td>${d[lv][1]}%</td><td>${d[lv][2]}%</td><td>${d[lv][3]}%</td></tr>`; document.getElementById('probBody').innerHTML = h; }
+        function reset() { cur = parseInt(document.getElementById('startLvInput').value)||0; times=0; crystal=0; pity.fill(0); mats=[0,0,0,0]; bls=[0,0,0]; antis=[0,0,0]; document.getElementById('log').innerHTML = '數據已重置。'; update(); }
+        function update() { document.getElementById('curLv').innerText = '+'+cur; document.getElementById('stat_crystal').innerText = Math.floor(crystal).toLocaleString(); document.getElementById('stat_times').innerText = times; for(let i=0; i<4; i++) document.getElementById(`stat_m${i}`).innerText = mats[i]; for(let i=1; i<=3; i++) document.getElementById(`stat_b${i}`).innerText = bls[i-1]; for(let i=1; i<=3; i++) document.getElementById(`stat_a${i}`).innerText = antis[i-1]; const p = pity[cur]||0; document.getElementById('pityText').innerText = p+'/10'; document.getElementById('pityBarFill').style.width = (p*10)+'%'; for(let i=0; i<=14; i++){ const el = document.getElementById('tr-'+i); if(el) el.className = (i==cur)?'row-active':''; } }
+        function refine() { if(cur>=15) return; times++; let num = [4, 9, 13].includes(cur)?24:([7,11,15].includes(cur)?48:24); let mi=0, bi=0, ai=0; if(cur<4){ mi=0; bi=0; ai=-1; } else if(cur<9){ mi=1; bi=0; ai=0; } else if(cur<13){ mi=2; bi=1; ai=1; } else { mi=3; bi=2; ai=2; }
+            crystal += parseInt(document.getElementById('price_m'+mi).value)*num; mats[mi]+=num; if(mode==='anti' && ai>=0){ crystal += parseInt(document.getElementById('price_a'+(ai+1)).value)*num; antis[ai]+=num; }
+            const d = probSet[mode][cur], roll = Math.random()*100, old = cur;
+            if(pity[old]>=10){ cur++; pity[old]=0; addLog(`[#${times}] +${old}➔+${cur} (保底)`, 'var(--success)'); }
+            else { if(roll<d[0]){ cur++; pity[old]=0; addLog(`[#${times}] +${old}➔+${cur} (成功)`, 'var(--success)'); } else if(roll<d[0]+d[1]){ pity[old]++; addLog(`[#${times}] +${old} 維持 (${pity[old]}/10)`, '#888'); } else if(roll<d[0]+d[1]+d[2]){ pity[old]++; cur=Math.max(0,cur-1); addLog(`[#${times}] +${old}➔+${cur} (降級)`, 'var(--fail)'); } else { pity[old]++; let bAmt=(mode==='anti')?48:24; crystal += parseInt(document.getElementById('price_b'+(bi+1)).value)*bAmt; bls[bi]+=bAmt; addLog(`[#${times}] +${old} 損壞 (祝石-${bAmt})`, 'var(--blue)'); } } }
+        function doManual(n){ for(let i=0; i<n; i++){ if(cur>=15) break; refine(); } update(); }
+        function autoRun(){ const target = parseInt(document.getElementById('targetLvInput').value); reset(); let s=0; while(cur<target && s<10000){ refine(); s++; } update(); }
+        function addLog(m, c){ const l = document.getElementById('log'); l.innerHTML = `<div style="color:${c}">${m}</div>` + l.innerHTML; }
+        renderTable(); update();
+    </script>
+</body>
+</html>
